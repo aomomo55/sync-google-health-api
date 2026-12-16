@@ -91,6 +91,7 @@
 
     <!-- 送信の進捗と結果の文 -->
     <string name="sync_progress">%1$s〜%2$s を送信済み（%3$d/%4$d 日）</string>
+    <string name="sync_progress_retry">送信に失敗したため、%1$d 秒後にもう一度送ります</string>
     <string name="sync_message_sent">%1$d日分を送信しました</string>
     <string name="sync_message_nutrition_skipped">（栄養は権限が無いため送っていません）</string>
     <string name="sync_message_rejected">%1$d日分は値が範囲外のため保存されませんでした: %2$s。ヘルスコネクトでその日の記録を確かめ、直したら「開始日を指定して送る」で送り直してください</string>

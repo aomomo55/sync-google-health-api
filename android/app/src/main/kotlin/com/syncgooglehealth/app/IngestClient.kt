@@ -105,8 +105,9 @@ fun classifyIngestResponse(texts: Texts, code: Int, body: String): IngestResult 
 
 object IngestClient {
     private const val CONNECT_TIMEOUT_SECONDS = 30L
-    // サーバーは受信のあとノートも書き込むので、応答を待つ時間は長めにする
-    private const val READ_TIMEOUT_SECONDS = 120L
+    // サーバーは受信のあとノートも書き込み、Vault への書き込みのやり直しで数分かかることもあるので、応答を待つ時間は長めにする。
+    // 一時的な失敗は 1 回送り直す (retryTransient) ので、2 回分の待ち時間がワーカーの実行時間の上限 (10 分) に収まる長さにする
+    private const val READ_TIMEOUT_SECONDS = 180L
     private const val WRITE_TIMEOUT_SECONDS = 60L
 
     private val client = OkHttpClient.Builder()
