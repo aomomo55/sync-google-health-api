@@ -12,6 +12,7 @@ class IngestRetryTest {
     private class Script(private val results: List<IngestResult>) {
         val sleeps = mutableListOf<Long>()
         val retries = mutableListOf<Long>()
+        // 呼ばれるたびに次の結果へ進めるための数え。テストの道具なので var にする
         var calls = 0
             private set
 
@@ -58,6 +59,20 @@ class IngestRetryTest {
             assertEquals(1, script.calls)
             assertEquals(emptyList<Long>(), script.sleeps)
         }
+    }
+
+    @Test
+    fun doesNotResendAfterATimeout() {
+        val timedOut = IngestResult.Retryable("timeout", resendNow = false)
+        val script = Script(listOf(timedOut, ok))
+        assertEquals(timedOut, script.run(listOf(30L)))
+        assertEquals(1, script.calls)
+        assertEquals(emptyList<Long>(), script.sleeps)
+    }
+
+    @Test
+    fun retryProgressMentionsTheWait() {
+        assertEquals("送信に失敗したため、30 秒おいて送り直しています", TestTexts.get(R.string.sync_progress_retry, 30L))
     }
 
     @Test
