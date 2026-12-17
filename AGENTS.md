@@ -42,6 +42,7 @@
 
 - 日付は Asia/Tokyo の暦日（`YYYY-MM-DD`）。睡眠は起床した日に属する
 - `POST /api/ingest` はセクションごとにマージする。**項目を省略すると既存の値が残り、`null` を送ると値を消す**。データが無い項目は `null` ではなく省略して送る
+- 送信の失敗の記録（`POST /api/sync-failures`）の上限は、1 回 50 件・1 件の文 500 文字（UTF-16 の文字数）。サーバーの `routes/sync-failures.ts`・`domain/sync-failure.ts` と Android の `SyncFailureLog.kt` の定数をそろえる。記録に健康データの値やトークンを入れない（[ADR 0035](docs/adr/0035-record-sync-failures-in-obsidian.md)）
 - トークン類は、サーバーは起動時に、Android は保存前に制御文字を検査している（端末への貼り付けで ESC が混入した実例がある）。検査を緩めない
 
 ## セキュリティ

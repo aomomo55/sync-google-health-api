@@ -6,12 +6,26 @@ import {
   type RoomReading,
   type RoomSlot,
 } from "../domain/room.js";
+import { mergeSyncFailures, type SyncFailure } from "../domain/sync-failure.js";
 import type { HealthStore } from "./health-store.js";
 import type { RoomStore } from "./room-store.js";
+import type { SyncFailureStore } from "./sync-failure-store.js";
 
-export class MemoryStore implements HealthStore, RoomStore {
+export class MemoryStore implements HealthStore, RoomStore, SyncFailureStore {
   private readonly days = new Map<string, DailySummary>();
   private readonly room = new Map<string, RoomSlot[]>();
+  // 送り直しのたびに丸ごと差し替える（CouchStore の 1 文書と同じ扱い）ので let にする
+  private syncFailures: SyncFailure[] = [];
+
+  async addSyncFailures(failures: SyncFailure[]): Promise<{ added: number }> {
+    const merged = mergeSyncFailures(this.syncFailures, failures);
+    this.syncFailures = merged.failures;
+    return { added: merged.added };
+  }
+
+  async getSyncFailures(): Promise<SyncFailure[]> {
+    return structuredClone(this.syncFailures);
+  }
 
   async upsertReadings(readings: RoomReading[]): Promise<{ written: number; unchanged: number }> {
     const results = [...groupByJstDate(readings)].map(([date, incoming]) => {

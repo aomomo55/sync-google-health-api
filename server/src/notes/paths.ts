@@ -11,6 +11,7 @@ export interface NotePaths {
   dailyBase: string;
   sleepBase: string;
   monthlyBase: string;
+  syncFailures: string;
 }
 
 export function notePaths(root: string = DEFAULT_ROOT): NotePaths {
@@ -26,6 +27,7 @@ export function notePaths(root: string = DEFAULT_ROOT): NotePaths {
     dailyBase: `${r}/_bases/日次ログ.base`,
     sleepBase: `${r}/_bases/睡眠ログ.base`,
     monthlyBase: `${r}/_bases/月次サマリー.base`,
+    syncFailures: `${r}/送信の失敗.md`,
   };
 }
 

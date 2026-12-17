@@ -13,6 +13,7 @@ export {
 export { renderHealthDashboard, renderSleepDashboard } from "./dashboards.js";
 export { renderMonthlyNote } from "./monthly.js";
 export { DEFAULT_ROOT, type NotePaths, notePaths } from "./paths.js";
+export { renderSyncFailureNote } from "./sync-failures.js";
 
 export interface NoteFile {
   path: string;

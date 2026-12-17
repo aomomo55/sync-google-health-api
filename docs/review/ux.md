@@ -37,6 +37,7 @@
 | ネットワークにつながらない | 自動送信が静かに止まったときに気づけるか | `SyncWorker.kt` の実行条件 |
 | データは保存できたが、ノートの書き込みに失敗した | 送信が成功扱いになったときに、ノートが古いことに気づけるか。どのノートが、次に何をすれば直るかが分かるか | `server/src/routes/health.ts`、`server/src/sync/note-sync.ts`、`SyncMessage.kt`、`SyncRunner.kt`、`SyncFailureCheck.kt` |
 | 範囲外の値の日が保存されなかった | 長い結果の文に埋もれずに気づけるか | `server/src/routes/health.ts`、`SyncMessage.kt` |
+| 自動送信が失敗したが、エラーの文を見忘れた | 後から `Health/送信の失敗.md` で時刻・自動か手動か・エラーの文を確かめられるか。失敗が続いている間はノートに出ないことが分かるか | `SyncFailureLog.kt`、`SyncFailureReporter.kt`、`server/src/routes/sync-failures.ts`、`server/src/notes/sync-failures.ts` |
 | 応答が遅い（自動停止からの起動、ノートの書き込みのやり直し） | 保存できているのに失敗に見えることがないか | `IngestClient.kt` のタイムアウト、`server/src/vault/` のやり直し |
 
 ## 確認項目

@@ -1,7 +1,8 @@
 import type { DailySummary } from "../domain/daily.js";
 import { addDays, isRealDate, monthKeyRange } from "../domain/dates.js";
 import { type NightClimate, summarizeNights } from "../domain/room.js";
-import { MemoMarkerMissingError } from "../notes/index.js";
+import { MAX_KEPT_SYNC_FAILURES, type SyncFailure } from "../domain/sync-failure.js";
+import { MemoMarkerMissingError, notePaths, renderSyncFailureNote } from "../notes/index.js";
 import type { HealthStore } from "../store/health-store.js";
 import type { RoomStore } from "../store/room-store.js";
 import type { VaultPathError, VaultWriter } from "../vault/vault-writer.js";
@@ -80,6 +81,13 @@ export class NoteSync {
     opts: { includeStatic?: boolean } = {},
   ): Promise<SyncReport> {
     return this.run(from, to, null, opts.includeStatic ?? false);
+  }
+
+  // アプリの送信の失敗のノートを作り直す（ADR 0035）。failures は新しい順。
+  // 記録から毎回まるごと作るので、既存のノートは「内容が同じか」の比較にだけ使う
+  async syncFailureNote(failures: SyncFailure[]): Promise<SyncReport> {
+    const content = renderSyncFailureNote(failures, MAX_KEPT_SYNC_FAILURES);
+    return this.apply([{ path: notePaths(this.root).syncFailures, render: () => content }]);
   }
 
   // targets が null なら [from, to] 内でデータのある全日が対象
