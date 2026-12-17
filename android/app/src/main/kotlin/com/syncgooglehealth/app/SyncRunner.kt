@@ -50,13 +50,37 @@ object SyncRunner {
         val succeeded = attemptSucceeded(outcome.status, notesFailed)
         val streak = nextFailureStreak(store.syncHistory().failureStreak, succeeded, now)
         store.recordSync(now, outcome.message, succeeded, streak, outcome.warning, notesFailed)
+        // 失敗の記録も補助なので、失敗しても送信の結果は変えない (ADR 0035)
+        syncFailureRecord(now, CALENDAR_ZONE, requireBackground, outcome.status, outcome.message)?.let { record ->
+            runCatching { store.addPendingSyncFailure(record) }
+        }
         // 通知は補助なので、失敗しても送信の結果は変えない
         runCatching { updateFailureNotice(context, store, outcome, streak, now, requireBackground) }
         // 睡眠の有無はデータを送れていれば分かるので、ノートの失敗にかかわらず判定する
         if (outcome.status == SyncStatus.OK) {
             runCatching { updateMissingSleepNotice(context, store, outcome.hasTodaySleep, requireBackground) }
+            // 通知を先に済ませる (記録の送信は待つことがあるため)
+            reportPendingFailures(store)
         }
         return outcome
+    }
+
+    // ためておいた失敗の記録を、送信が成功したあとにサーバーへ送る (ADR 0035)。
+    // 届かなければ残し、次に成功したときに送り直す。送信の結果は変えない
+    private suspend fun reportPendingFailures(store: SettingsStore) {
+        try {
+            val pending = store.pendingSyncFailures()
+            if (pending.isEmpty()) return
+            val token = (store.readToken() as? StoredToken.Available)?.token ?: return
+            when (SyncFailureReporter.post(store.serverUrl, token, pending)) {
+                FailureReportResult.DELIVERED, FailureReportResult.REJECTED -> store.removeDeliveredSyncFailures(pending)
+                FailureReportResult.NOT_DELIVERED -> Unit
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // 補助の機能なので握りつぶす (記録は残り、次の成功のときに送り直す)
+        }
     }
 
     private fun updateFailureNotice(

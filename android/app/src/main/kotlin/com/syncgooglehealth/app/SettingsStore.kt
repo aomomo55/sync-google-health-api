@@ -145,6 +145,22 @@ class SettingsStore(context: Context) {
         edit.apply()
     }
 
+    // サーバーへまだ送っていない、送信の失敗の記録 (ADR 0035)。古い順
+    fun pendingSyncFailures(): List<SyncFailureRecord> = decodePendingFailures(prefs.getString(KEY_PENDING_FAILURES, null))
+
+    // 画面とワーカーが同時に送信しても記録を取りこぼさないよう、読んでから書くまでを排他にする
+    fun addPendingSyncFailure(record: SyncFailureRecord) = synchronized(LOCK) {
+        savePendingSyncFailures(addPendingFailure(pendingSyncFailures(), record))
+    }
+
+    fun removeDeliveredSyncFailures(delivered: List<SyncFailureRecord>) = synchronized(LOCK) {
+        savePendingSyncFailures(removeDeliveredFailures(pendingSyncFailures(), delivered))
+    }
+
+    private fun savePendingSyncFailures(records: List<SyncFailureRecord>) {
+        prefs.edit().putString(KEY_PENDING_FAILURES, encodePendingFailures(records)).apply()
+    }
+
     // 送信の失敗を最後に通知した日 (1 日 1 回にするため)
     var lastSyncFailureNotified: LocalDate?
         get() = prefs.getString(KEY_FAILURE_NOTIFIED, null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -199,12 +215,14 @@ class SettingsStore(context: Context) {
         private const val KEY_LAST_WARNING = "last_warning"
         private const val KEY_LAST_NOTES_FAILED = "last_notes_failed"
         private const val KEY_NOTIFICATION_REQUESTED = "notification_permission_requested"
+        private const val KEY_PENDING_FAILURES = "pending_sync_failures"
         private const val KEY_ALIAS = "api_token_key"
         private const val TRANSFORM = "AES/GCM/NoPadding"
         private const val IV_SIZE = 12
         private const val TAG_BYTES = 16
 
-        // 保存と「読んだ暗号文のままなら消す」を排他にする (SettingsStore は画面とワーカーで別々に作られる)
+        // 保存と「読んだ暗号文のままなら消す」、送信の失敗の記録の読み書きを排他にする
+        // (SettingsStore は画面とワーカーで別々に作られる)
         private val LOCK = Any()
     }
 }

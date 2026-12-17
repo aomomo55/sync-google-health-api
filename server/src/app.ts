@@ -5,8 +5,10 @@ import type { Config } from "./config.js";
 import { backupRoutes } from "./routes/backup.js";
 import { healthRoutes } from "./routes/health.js";
 import { roomRoutes } from "./routes/room.js";
+import { syncFailureRoutes } from "./routes/sync-failures.js";
 import type { HealthStore } from "./store/health-store.js";
 import type { RoomStore } from "./store/room-store.js";
+import type { SyncFailureStore } from "./store/sync-failure-store.js";
 import { NoteSync } from "./sync/note-sync.js";
 import { noteRootFromPrefix, type VaultWriter } from "./vault/vault-writer.js";
 
@@ -27,7 +29,7 @@ export function createNoteSync(deps: {
 
 export interface AppDeps {
   config: Pick<Config, "API_TOKEN" | "BACKUP_TOKEN" | "BACKUP_AGE_RECIPIENT" | "ROOM_TOKEN">;
-  store: HealthStore & RoomStore;
+  store: HealthStore & RoomStore & SyncFailureStore;
   noteSync?: NoteSync | null;
 }
 
@@ -40,6 +42,8 @@ export function createApp({ config, store, noteSync = null }: AppDeps) {
   api.use("*", bearerAuth({ token: config.API_TOKEN }));
   api.get("/ping", (c) => c.json({ pong: true }));
   api.route("/", healthRoutes(store, noteSync));
+  // アプリの送信の失敗の記録も、送信と同じ API_TOKEN で受け取る（ADR 0035）
+  api.route("/", syncFailureRoutes(store, noteSync));
   app.route("/api", api);
 
   // バックアップは API_TOKEN では取れず、BACKUP_TOKEN では /api を使えないよう、経路ごと分ける。

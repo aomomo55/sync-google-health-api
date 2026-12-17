@@ -9,8 +9,10 @@ import {
   type RoomSlot,
   sortSlots,
 } from "../domain/room.js";
+import { mergeSyncFailures, type SyncFailure, SyncFailureSchema } from "../domain/sync-failure.js";
 import type { HealthStore } from "./health-store.js";
 import type { RoomStore } from "./room-store.js";
+import type { SyncFailureStore } from "./sync-failure-store.js";
 
 export interface CouchStoreOptions {
   baseUrl: string;
@@ -77,6 +79,26 @@ const roomSlotsSchema = z.array(
     humidity_pct: z.number(),
   }),
 );
+// アプリの送信の失敗の記録は 1 つの文書にまとめる（ADR 0035）。day: と room: の範囲には入らない
+const SYNC_FAILURES_ID = "sync-failures";
+const syncFailuresPath = `/${encodeURIComponent(SYNC_FAILURES_ID)}`;
+
+type SyncFailuresDoc = {
+  _id: string;
+  _rev?: string;
+  type: "sync-failures";
+  failures: SyncFailure[];
+  updated_at: string;
+};
+
+// 手で直された文書などに備えて中身も検証する。件数の上限（MAX_KEPT_SYNC_FAILURES）は足すときに切り詰める
+const syncFailuresDocSchema = z.looseObject({
+  _rev: z.string().optional(),
+  failures: z.array(SyncFailureSchema),
+});
+const notFoundSchema = z.object({ error: z.literal("not_found") });
+const putResultSchema = z.object({ ok: z.boolean().optional() });
+
 const DEFAULT_TIMEOUT_MS = 10_000;
 
 const isTimeout = (e: unknown) =>
@@ -92,7 +114,7 @@ function parseResponse<T>(schema: z.ZodType<T>, json: unknown, label: string): T
   return parsed.data;
 }
 
-export class CouchStore implements HealthStore, RoomStore {
+export class CouchStore implements HealthStore, RoomStore, SyncFailureStore {
   private readonly base: string;
   private readonly auth: string;
   private readonly db: string;
@@ -296,6 +318,43 @@ export class CouchStore implements HealthStore, RoomStore {
       pending = pending.filter((d) => conflicts.has(d));
     }
     return { written, unchanged };
+  }
+
+  // 保存済みの文書（無ければ null）。404 のときは CouchDB が not_found を返す
+  private async readSyncFailuresDoc(): Promise<{ rev?: string; failures: SyncFailure[] } | null> {
+    const label = requestLabel("GET", syncFailuresPath);
+    const json = await this.request("GET", syncFailuresPath, undefined, [200, 404]);
+    if (notFoundSchema.safeParse(json).success) return null;
+    const parsed = syncFailuresDocSchema.safeParse(json);
+    if (!parsed.success) throw new Error(`${label} の送信の失敗の文書の形が不正です`);
+    return { rev: parsed.data._rev, failures: parsed.data.failures };
+  }
+
+  async getSyncFailures(): Promise<SyncFailure[]> {
+    const doc = await this.readSyncFailuresDoc();
+    // 保存済みの並びを信用せず、足すときと同じ規則で並べ直す
+    return doc ? mergeSyncFailures(doc.failures, []).failures : [];
+  }
+
+  async addSyncFailures(failures: SyncFailure[]): Promise<{ added: number }> {
+    const label = requestLabel("PUT", syncFailuresPath);
+    for (let attempt = 0; attempt <= MAX_CONFLICT_RETRIES; attempt++) {
+      const doc = await this.readSyncFailuresDoc();
+      const merged = mergeSyncFailures(doc?.failures ?? [], failures);
+      // 新しい記録が無ければ書き込まない（送り直しのたびに版を増やさないため）
+      if (merged.added === 0) return { added: 0 };
+      const body: SyncFailuresDoc = {
+        _id: SYNC_FAILURES_ID,
+        type: "sync-failures",
+        failures: merged.failures,
+        updated_at: new Date().toISOString(),
+        ...(doc?.rev ? { _rev: doc.rev } : {}),
+      };
+      const json = await this.request("PUT", syncFailuresPath, body, [201, 202, 409]);
+      // 409 の本文は {"error":"conflict"}。ok が無ければ読み直してやり直す
+      if (parseResponse(putResultSchema, json, label).ok) return { added: merged.added };
+    }
+    throw new Error("CouchDB への書き込みが競合し続けました");
   }
 
   async upsertDays(days: DailySummary[]): Promise<{ written: number; unchanged: number }> {
