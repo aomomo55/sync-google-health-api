@@ -18,6 +18,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
 
 // 書き込めなかったノート。path は Vault の中のパス (日付が不正なときは「日付 "…"」のような表示用の文)、
@@ -35,7 +36,9 @@ sealed interface IngestResult {
     data class Success(val ok: IngestOk) : IngestResult
     data object Unauthorized : IngestResult
     data class ClientError(val message: String) : IngestResult
-    data class Retryable(val message: String) : IngestResult
+    // resendNow: その場で送り直してよいか (ADR 0034)。応答を待ちきれなかったときは、サーバーがまだ処理を続けていて、
+    // 送り直すと同じノートの書き込みが重なるので false にし、ワーカーの再試行に任せる
+    data class Retryable(val message: String, val resendNow: Boolean = true) : IngestResult
 }
 
 // レスポンス JSON の解析 (テスト可能にするため分離)。written が無い応答は保存できた証拠にならないので例外にする
@@ -105,9 +108,12 @@ fun classifyIngestResponse(texts: Texts, code: Int, body: String): IngestResult 
 
 object IngestClient {
     private const val CONNECT_TIMEOUT_SECONDS = 30L
-    // サーバーは受信のあとノートも書き込むので、応答を待つ時間は長めにする
-    private const val READ_TIMEOUT_SECONDS = 120L
+    // サーバーは受信のあとノートも書き込み、Vault への書き込みのやり直しで数分かかることもあるので、応答を待つ時間は長めにする
+    private const val READ_TIMEOUT_SECONDS = 180L
     private const val WRITE_TIMEOUT_SECONDS = 60L
+    // 1 回の送信 (接続・送信・応答) 全体の上限。上の 3 つは途切れている時間の上限で、合計は縛らないため。
+    // 一時的な失敗のあと 1 回送り直しても (retryTransient)、ワーカーの実行時間の上限 (10 分) に収まる長さにする (ADR 0034)
+    private const val CALL_TIMEOUT_SECONDS = 240L
 
     private val client = OkHttpClient.Builder()
         .followRedirects(false)
@@ -115,6 +121,7 @@ object IngestClient {
         .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .writeTimeout(WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
     private val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
@@ -139,8 +146,14 @@ object IngestClient {
             client.newCall(request).execute().use { res ->
                 classifyIngestResponse(texts, res.code, res.body.string())
             }
+        } catch (e: InterruptedIOException) {
+            // タイムアウト (SocketTimeoutException も含む)。送り直すとサーバーの処理が重なるので、その場では送り直さない
+            IngestResult.Retryable(networkError(texts, e), resendNow = false)
         } catch (e: IOException) {
-            IngestResult.Retryable(texts.get(R.string.ingest_error_network, e.message ?: e.javaClass.simpleName))
+            IngestResult.Retryable(networkError(texts, e))
         }
     }
+
+    private fun networkError(texts: Texts, e: IOException): String =
+        texts.get(R.string.ingest_error_network, e.message ?: e.javaClass.simpleName)
 }

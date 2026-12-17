@@ -168,12 +168,15 @@ object SyncRunner {
             val summaries = reader.readDays(s, e, includeNutrition)
             if (hasSleepOn(summaries, to)) hasTodaySleep = true
             for (chunk in chunkDays(summaries)) {
-                when (val r = IngestClient.post(texts, store.serverUrl, token, chunk)) {
+                val result = retryTransient(onRetry = { wait -> onProgress(texts.get(R.string.sync_progress_retry, wait)) }) {
+                    IngestClient.post(texts, store.serverUrl, token, chunk)
+                }
+                when (result) {
                     // 範囲外で拒否された日があっても他の日は保存されているので、続きのチャンクも送る
-                    is IngestResult.Success -> tally = tally.add(chunk.size, r.ok)
+                    is IngestResult.Success -> tally = tally.add(chunk.size, result.ok)
                     IngestResult.Unauthorized -> return SyncOutcome(SyncStatus.AUTH_ERROR, texts.get(R.string.sync_message_token_invalid))
-                    is IngestResult.ClientError -> return SyncOutcome(SyncStatus.FAILED, r.message)
-                    is IngestResult.Retryable -> return SyncOutcome(SyncStatus.RETRYABLE, r.message)
+                    is IngestResult.ClientError -> return SyncOutcome(SyncStatus.FAILED, result.message)
+                    is IngestResult.Retryable -> return SyncOutcome(SyncStatus.RETRYABLE, result.message)
                 }
             }
             onProgress(formatProgress(texts, readFrom, to, s, e))
