@@ -1,6 +1,6 @@
 # sync-google-health server
 
-Android アプリから送られる日次ヘルスデータを受け取るサーバー（Hono + Node 24）。
+Android アプリから送られる日次ヘルスデータを受け取るサーバー（Hono + Node 26）。
 保存先は CouchDB。デプロイ先は fly.io を想定。受信したデータから Obsidian のノートを作って obsidian-sync-mcp 経由で Vault に書き込み、バックアップ用に暗号化した全データを返す。
 
 ## 環境変数

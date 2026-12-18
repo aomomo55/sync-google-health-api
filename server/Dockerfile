@@ -3,10 +3,10 @@
 # corepack prepare で先に入れるとキャッシュが使われ、sha512 が検査されないため使わない
 # corepack は Node 25 以降に同梱されないため、Node の版に関係なく npm で固定版を入れる（ADR 0014）
 # 版は .github/workflows/ci.yml と audit.yml の「pnpm を有効化」に合わせる
-ARG COREPACK_VERSION=0.36.0
+ARG COREPACK_VERSION=0.37.0
 
 # ビルド用: 依存を全部入れて TypeScript をコンパイルする
-FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS build
+FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS build
 ARG COREPACK_VERSION
 WORKDIR /app
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
@@ -19,7 +19,7 @@ COPY src ./src
 RUN pnpm run build
 
 # 実行用: 本番の依存とビルド結果だけを持つ
-FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
 ARG COREPACK_VERSION
 WORKDIR /app
 ENV NODE_ENV=production

@@ -132,7 +132,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://<アプリ名>.fly.dev/backup/h
 
 ### 0. 準備
 
-- Node 24 以上と、リポジトリの `server/` の依存（`server/` で `pnpm install --frozen-lockfile`。pnpm がグローバルに無ければ `npx --yes pnpm@<版> install --frozen-lockfile`。`<版>` は `server/package.json` の `packageManager` にある、`pnpm@` と `+sha512` の間の値）
+- Node 26 以上と、リポジトリの `server/` の依存（`server/` で `pnpm install --frozen-lockfile`。pnpm がグローバルに無ければ `npx --yes pnpm@<版> install --frozen-lockfile`。`<版>` は `server/package.json` の `packageManager` にある、`pnpm@` と `+sha512` の間の値）
 - Google Drive から落としたバックアップのファイル
 - 秘密鍵を書いたファイル。パスワードマネージャーの中身を、**リポジトリの外**に新しいテキストファイルとして保存する。CLI は、ファイルの中の `AGE-SECRET-KEY-` で始まる行を鍵として読む
 - 以下のコマンドは **`server/` フォルダで** 実行する（ほかのフォルダでは `Command "restore:backup" not found` になる）。pnpm がグローバルに無ければ、`pnpm` を `npx --yes pnpm@<版>` に置き換える（`<版>` は上と同じ）
