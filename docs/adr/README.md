@@ -17,7 +17,7 @@
 | [0011](0011-android-release-signing.md) | Android アプリのリリース署名は仕組みだけを用意し、鍵は利用者が管理する | 採用 |
 | [0012](0012-input-validation-and-error-exposure.md) | 受信データの上限と、応答に載せるエラー文の範囲を決める | 採用 |
 | [0013](0013-merge-split-sleep-sessions.md) | 間隔が 2 時間以内の睡眠セッションを一晩の睡眠に結合する | 採用 |
-| [0014](0014-node-24-and-corepack-from-npm.md) | サーバーの Node を 24 にし、corepack は npm で固定版を入れる | 採用 |
+| [0014](0014-node-24-and-corepack-from-npm.md) | サーバーの Node を 24 にし、corepack は npm で固定版を入れる | 採用（Node の版を 0036 で更新） |
 | [0015](0015-backup-health-db-to-google-drive.md) | health DB をサーバーが暗号化して返し、GAS が Google Drive に保存する | 採用 |
 | [0016](0016-shared-for-cross-layer-utilities.md) | 複数の層から使う汎用の部品は shared に置く | 採用 |
 | [0017](0017-design-principles.md) | 設計の原則（DRY・KISS・YAGNI など）の線の引き方を決める | 採用 |
@@ -38,6 +38,7 @@
 | [0032](0032-issue-on-audit-failure.md) | 週次の脆弱性監査が失敗したら Issue を立てる（依存グラフが pnpm 12 の lockfile を読めないため） | 採用 |
 | [0034](0034-retry-ingest-within-a-sync.md) | 一時的な送信の失敗は、その場で 1 回送り直し、応答を待つ時間を延ばす | 採用 |
 | [0035](0035-record-sync-failures-in-obsidian.md) | アプリの送信の失敗を、次に送れたときにサーバーへ送り、Obsidian のノートに残す | 採用 |
+| [0036](0036-node-26.md) | サーバーの Node を 26 に上げる | 採用 |
 
 ## 書き方
 
